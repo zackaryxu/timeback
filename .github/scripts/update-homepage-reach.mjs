@@ -68,6 +68,7 @@ function chapterGeography({ id, location }) {
 }
 
 const countryLabels = { TR: 'Turkey' };
+const homepageChapterMilestone = 50;
 const reachBlock = /<div class="network-reach" aria-label="[^"]*">\s*<strong>[^<]*<\/strong>(?:\s*<span>[^<]*<\/span>)*\s*<\/div>/g;
 const escapeHtml = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
@@ -99,7 +100,10 @@ function refreshHomepage(root) {
   }
 
   const reach = countries.size + usStates.size;
-  const headline = `${chapterCount} ${chapterCount === 1 ? 'chapter' : 'chapters'} across ${reach} states and countries`;
+  const chapterLabel = chapterCount < homepageChapterMilestone
+    ? `Approaching ${homepageChapterMilestone} chapters`
+    : `${homepageChapterMilestone}+ chapters`;
+  const headline = `${chapterLabel} across ${reach} states and countries`;
   const labels = [...countries].filter(code => code !== 'US')
     .map(code => countryLabels[code] || regionNames.of(code));
   if (countries.has('US')) labels.unshift('United States');
