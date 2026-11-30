@@ -68,7 +68,7 @@ function chapterGeography({ id, location }) {
 }
 
 const countryLabels = { TR: 'Turkey' };
-const homepageChapterMilestone = 50;
+const displayedChapterCount = 50;
 const reachBlock = /<div class="network-reach" aria-label="[^"]*">\s*<strong>[^<]*<\/strong>(?:\s*<span>[^<]*<\/span>)*\s*<\/div>/g;
 const escapeHtml = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
@@ -81,7 +81,6 @@ function refreshHomepage(root) {
     throw new Error('Unexpected chapter manifest');
   }
 
-  let chapterCount = 0;
   const countries = new Set();
   const usStates = new Set();
   for (const [id, entry] of Object.entries(manifest.chapters)) {
@@ -92,7 +91,6 @@ function refreshHomepage(root) {
         typeof chapter.location !== 'string') {
       throw new Error(`Unexpected public chapter record: ${id}`);
     }
-    if (chapter.status === 'official') chapterCount++;
     // Upcoming registrations contribute to geographic reach, as on the current homepage.
     const [country, state] = chapterGeography(chapter);
     if (country) countries.add(country);
@@ -100,10 +98,7 @@ function refreshHomepage(root) {
   }
 
   const reach = countries.size + usStates.size;
-  const chapterLabel = chapterCount < homepageChapterMilestone
-    ? `Approaching ${homepageChapterMilestone} chapters`
-    : `${homepageChapterMilestone}+ chapters`;
-  const headline = `${chapterLabel} across ${reach} states and countries`;
+  const headline = `${displayedChapterCount} chapters across ${reach} states and countries`;
   const labels = [...countries].filter(code => code !== 'US')
     .map(code => countryLabels[code] || regionNames.of(code));
   if (countries.has('US')) labels.unshift('United States');
