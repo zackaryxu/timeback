@@ -18,6 +18,8 @@ const invitationStorageKey = 'timeback-winter-invitation';
 const leadName = byId('lead-name');
 const city = byId('city');
 const school = byId('school');
+const trainingContinue = byId('training-continue');
+const trainingFeedback = byId('training-feedback');
 const country = byId('country');
 const chapterName = byId('chapter-name');
 const email = byId('email');
@@ -105,6 +107,16 @@ function mountTrainingVideo(container, url, captions) {
     track.src = captions;
     track.default = true;
     video.append(track);
+  }
+  if (!demo && !test) {
+    trainingContinue.disabled = true;
+    video.addEventListener('ended', () => {
+      trainingContinue.disabled = false;
+      feedback(trainingFeedback, '');
+    }, {once: true});
+    video.addEventListener('error', () => {
+      if (trainingContinue.disabled) feedback(trainingFeedback, 'The video couldn’t load. Refresh to try again.');
+    }, {once: true});
   }
   container.replaceChildren(video);
   return video;
@@ -427,8 +439,9 @@ photoFile.addEventListener('change', async () => {
 document.querySelectorAll('form[data-step]').forEach(form => {
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (sending || !form.reportValidity()) return;
+    if (sending) return;
     if (form.id === 'start') [leadName, city, school, country].forEach(field => { field.value = field.value.trim(); });
+    if (!form.reportValidity()) return;
     if (form.id === 'setup') {
       chapterName.value = chapterName.value.trim();
       if (!demo) {
@@ -451,7 +464,10 @@ document.querySelectorAll('form[data-step]').forEach(form => {
       await confirmChapter();
       return;
     }
-    if (form.id === 'training') trainingCompleted = true;
+    if (form.id === 'training') {
+      if (trainingContinue.disabled) return;
+      trainingCompleted = true;
+    }
     const response = form.querySelector('textarea');
     if (response) response.value = response.value.trim();
     openStep(currentStep + 1);

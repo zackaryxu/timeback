@@ -12,8 +12,8 @@
   <meta name="color-scheme" content="light">
   <title>Winter Chapter Onboarding · TimeBack</title>
   <link rel="icon" href="../assets/timeback-logo.svg">
-  <link rel="stylesheet" href="../assets/winter-onboarding.css?v=cohort-layout-4">
-  <script src="../assets/winter-onboarding.js" defer></script>
+  <link rel="stylesheet" href="../assets/winter-onboarding.css?v=cohort-layout-4&amp;training=continue-state">
+  <script src="../assets/winter-onboarding.js?setup=school-and-training" defer></script>
 </head>
 <body>
   <main class="flow" aria-label="Chapter lead onboarding">
@@ -49,8 +49,8 @@
       <label class="field" for="city">City
         <input id="city" autocomplete="address-level2" required maxlength="100">
       </label>
-      <label class="field" for="school">School <span class="optional">Optional</span>
-        <input id="school" maxlength="160" autocomplete="organization">
+      <label class="field" for="school">School
+        <input id="school" maxlength="160" autocomplete="organization" required>
       </label>
       <label class="field" for="country">Country
         <input id="country" autocomplete="country-name" required maxlength="100">
@@ -75,9 +75,10 @@
           <h2 id="training-role">Lead your chapter at your own pace</h2>
         </section>
       </div>
+      <p class="feedback" id="training-feedback" role="status"></p>
       <div class="actions">
         <button type="button" class="back" data-back>Back</button>
-        <button type="submit" class="continue">Continue <span aria-hidden="true">→</span></button>
+        <button type="submit" class="continue" id="training-continue" aria-describedby="training-feedback">Continue <span aria-hidden="true">→</span></button>
       </div>
     </form>
 

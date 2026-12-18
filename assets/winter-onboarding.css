@@ -235,6 +235,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 }
 .continue span { flex: none; font-size: 19px; }
 .continue:hover { background: #354e7e; }
+#training .continue:disabled { background: var(--rule); border-color: var(--rule); color: var(--muted); cursor: not-allowed; }
 .back {
   border: 0;
   background: transparent;
