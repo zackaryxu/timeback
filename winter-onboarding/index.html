@@ -6,14 +6,14 @@
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
   <meta name="chapter-api" content="https://msdawliajqdgungoaqvc.supabase.co/functions/v1/timeback-chapters">
-  <meta name="winter-training-video" content="https://jointimeback.org/winter-onboarding/training-intro.mp4">
-  <meta name="winter-training-captions" content="https://jointimeback.org/winter-onboarding/training-intro.vtt">
-  <meta name="kit-url" content="">
+  <meta name="winter-training-video" content="https://jointimeback.org/winter-onboarding/chapter-training-a8a430dc.mp4">
+  <meta name="winter-training-captions" content="https://jointimeback.org/winter-onboarding/chapter-training-a8a430dc.vtt">
+  <meta name="kit-url" content="https://docs.google.com/presentation/d/1jwMdnKQ5GMIsD1MC_FT_iFnkKF_Yi3V595YZU_2v5WM/edit">
   <meta name="color-scheme" content="light">
   <title>Winter Chapter Onboarding · TimeBack</title>
   <link rel="icon" href="../assets/timeback-logo.svg">
-  <link rel="stylesheet" href="../assets/winter-onboarding.css?v=cohort-layout-4&amp;training=continue-state">
-  <script src="../assets/winter-onboarding.js?setup=school-and-training" defer></script>
+  <link rel="stylesheet" href="../assets/winter-onboarding.css?v=cohort-a8a430dc-3">
+  <script src="../assets/winter-onboarding.js?v=cohort-a8a430dc-3" defer></script>
 </head>
 <body>
   <main class="flow" aria-label="Chapter lead onboarding">
@@ -64,7 +64,7 @@
     <form data-step id="training" hidden>
       <h1 tabindex="-1">TimeBack chapter leader training</h1>
       <div class="training-video" id="training-video"></div>
-      <div class="training-guide">
+      <div class="training-guide" hidden>
         <section aria-labelledby="training-purpose">
           <h2 id="training-purpose">Help students make time for what matters</h2>
         </section>
@@ -83,8 +83,8 @@
     </form>
 
     <form data-step id="activity" hidden>
-      <h1 tabindex="-1" id="activity-question">What would you like to do as a chapter leader?</h1>
-      <p class="intro" id="activity-hint">In 3–5 sentences, describe what you’d do and how you’d tailor it to your community. <strong>Only the TimeBack team will read this.</strong></p>
+      <h1 tabindex="-1" id="activity-question">How would you bring TimeBack to your community?</h1>
+      <p class="intro" id="activity-hint">In 3–5 sentences, tell us who you’d work with, where you’d meet, and what you’d teach. <strong>Only the TimeBack team will read this.</strong></p>
       <div class="field">
         <textarea id="activity-response" rows="5" required maxlength="3000" aria-labelledby="activity-question" aria-describedby="activity-hint" placeholder="Write your response…"></textarea>
       </div>
@@ -107,10 +107,8 @@
     </form>
 
     <form data-step id="setup" hidden>
-      <h1 tabindex="-1">Set your chapter name and email</h1>
-      <label class="field" for="chapter-name">Chapter name
-        <input id="chapter-name" maxlength="180" required autocomplete="off">
-      </label>
+      <h1 tabindex="-1">Enter your email</h1>
+      <p class="intro" id="chapter-name"></p>
       <label class="field" for="email">Email
         <input id="email" type="email" maxlength="254" required autocomplete="email">
       </label>
@@ -171,7 +169,7 @@
       <fieldset class="setup-group" aria-label="Chapter consent">
         <label class="option"><input id="role-consent" type="checkbox" required> <span>I agree to become a TimeBack chapter lead.</span></label>
         <label class="option"><input id="listing-consent" type="checkbox" required> <span>I agree to have my name and chapter information listed publicly.</span></label>
-        <label class="option"><input id="email-consent" type="checkbox"> <span>I agree to receive private emails from TimeBack about my chapter. <span class="optional">Optional</span></span></label>
+        <label class="option"><input id="email-consent" type="checkbox" required> <span>I agree to receive private emails from TimeBack about my chapter.</span></label>
       </fieldset>
       <p class="feedback" id="submit-status" role="status"></p>
       <div class="actions">
@@ -181,19 +179,24 @@
     </form>
 
     <section data-step id="done" aria-labelledby="done-title" hidden>
-      <header>
+      <div class="celebration" id="celebration" aria-hidden="true"></div>
+      <header class="completion-heading">
         <h1 tabindex="-1" id="done-title">Congratulations, your chapter is set up.</h1>
         <p id="done-sub" class="completion-chapter"></p>
       </header>
       <ol class="completion-path" aria-label="Chapter journey">
-        <li><span class="path-marker" aria-hidden="true">✓</span><div><h2>Chapter setup complete</h2><p>Your chapter is Official.</p></div></li>
-        <li><span class="path-marker" aria-hidden="true">2</span><div><h2>Complete your first activity</h2><p>Use the starter curriculum when you’re ready.</p></div></li>
+        <li class="path-complete"><span class="path-marker" aria-hidden="true">✓</span><div><h2>Chapter setup complete</h2><p>You’re an official TimeBack chapter leader.</p></div></li>
+        <li class="path-next"><span class="path-marker" aria-hidden="true">2</span><div><h2>Complete your first activity</h2><p>When you’re ready, try a time management activity with a few classmates. You can use our slides or create your own.</p></div></li>
+        <li class="path-rewards"><span class="path-marker" aria-hidden="true"></span><div class="recognition-rewards">
+        <div><svg class="reward-symbol" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M16 3 26 7v9c0 6-10 13-10 13S6 22 6 16V7Z"/><path d="m11 15 4 4 7-8"/></svg><h3>Official chapter recognition</h3></div>
+        <div><svg class="reward-symbol" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="3"/><circle cx="12" cy="13" r="3"/><path d="M7 23v-2a5 5 0 0 1 10 0v2M21 12h4m-4 5h4"/></svg><h3>Your profile on the TimeBack team page</h3></div>
+      </div></li>
       </ol>
       <div class="completion-actions">
-        <a id="intro-slides" hidden target="_blank" rel="noopener noreferrer">Open first-meeting materials</a>
-        <a id="chapter-page" hidden target="_blank" rel="noopener noreferrer">View your chapter page</a>
+        <a class="primary" id="intro-slides" hidden target="_blank" rel="noopener noreferrer">Open first-meeting materials <span aria-hidden="true">↗</span></a>
+        <a class="completion-chapter-link" id="chapter-page" hidden target="_blank" rel="noopener noreferrer">View your chapter page <span aria-hidden="true">↗</span></a>
       </div>
-      <p id="email-confirmation" role="status"></p>
+      <p id="email-confirmation" class="completion-status" role="status"></p>
       <p class="preview-note" id="demo-note" hidden>Demo · No chapter or emails created.</p>
     </section>
   </main>

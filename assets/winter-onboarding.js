@@ -21,7 +21,7 @@ const school = byId('school');
 const trainingContinue = byId('training-continue');
 const trainingFeedback = byId('training-feedback');
 const country = byId('country');
-const chapterName = byId('chapter-name');
+const chapterName = () => 'TimeBack at ' + school.value.trim();
 const email = byId('email');
 const code = byId('email-code');
 const photoFile = byId('photo-file');
@@ -33,7 +33,6 @@ const resendCode = byId('resend-code');
 let invitation = '';
 let verifiedEmail = '';
 let currentStep = 0;
-let chapterNameEdited = false;
 let photoUrl = '';
 let photoData = '';
 let photoRevision = 0;
@@ -47,14 +46,17 @@ function feedback(element, message) {
 }
 
 function openStep(index, focus = true) {
+  const video = byId('training-video').querySelector('video');
+  if (video) {
+    if (steps[index].id === 'training') video.preload = 'metadata';
+    else if (!video.paused) video.pause();
+  }
   currentStep = index;
   steps.forEach((step, stepIndex) => { step.hidden = stepIndex !== index; });
   progress.hidden = false;
   progress.max = steps.length - 1;
   progress.value = index;
-  if (steps[index].id === 'setup' && !chapterNameEdited) {
-    chapterName.value = 'TimeBack in ' + city.value.trim();
-  }
+  if (steps[index].id === 'setup') byId('chapter-name').textContent = chapterName();
   if (steps[index].id === 'review') prepareReview();
   if (focus) {
     window.scrollTo(0, 0);
@@ -63,11 +65,11 @@ function openStep(index, focus = true) {
 }
 
 function locationText() {
-  return [school.value.trim(), city.value.trim(), country.value.trim()].filter(Boolean).join(', ');
+  return [city.value.trim(), country.value.trim()].filter(Boolean).join(', ');
 }
 
 function prepareReview() {
-  byId('review-chapter').textContent = chapterName.value.trim();
+  byId('review-chapter').textContent = chapterName();
   byId('review-location').textContent = locationText();
   byId('review-description').textContent = byId('profile-description').value.trim();
   byId('review-lead').textContent = leadName.value.trim();
@@ -94,10 +96,11 @@ function releasePhoto() {
 function mountTrainingVideo(container, url, captions) {
   const video = document.createElement('video');
   if (captions && new URL(captions, location.href).origin !== location.origin) video.crossOrigin = 'anonymous';
-  video.src = url;
   video.controls = true;
   video.playsInline = true;
-  video.preload = 'metadata';
+  video.preload = 'none';
+  if (/\/chapter-training-[a-f0-9]+\.mp4$/.test(url)) video.poster = url.replace(/\.mp4$/, '.jpg');
+  video.src = url;
   video.setAttribute('aria-label', 'TimeBack chapter leader training');
   if (captions) {
     const track = document.createElement('track');
@@ -108,6 +111,10 @@ function mountTrainingVideo(container, url, captions) {
     track.default = true;
     video.append(track);
   }
+  video.addEventListener('error', () => {
+    container.hidden = true;
+    byId('training').querySelector('.training-guide').hidden = false;
+  }, {once: true});
   if (!demo && !test) {
     trainingContinue.disabled = true;
     video.addEventListener('ended', () => {
@@ -119,37 +126,30 @@ function mountTrainingVideo(container, url, captions) {
     }, {once: true});
   }
   container.replaceChildren(video);
-  return video;
+}
+
+function trainingUrl(value) {
+  if (!value) return null;
+  try {
+    const url = new URL(value, location.href);
+    if (url.username || url.password) return null;
+    if (url.protocol === 'https:') return url;
+    // Let the bundled files play in the local preview without allowing remote HTTP.
+    if ((localhost || (demo && location.protocol === 'file:')) &&
+        value.startsWith('./') && url.origin === location.origin) return url;
+  } catch { /* A missing or invalid URL leaves training unavailable. */ }
+  return null;
 }
 
 function renderTraining() {
   const container = byId('training-video');
-  if (demo && localhost) {
-    const video = mountTrainingVideo(container, './training-opener.mp4', './training-opener.vtt');
-    video.setAttribute('aria-label', 'TimeBack training opener preview');
-    video.addEventListener('error', () => { container.textContent = 'Training video preview'; }, {once:true});
-    return true;
-  }
-  if (demo || test) {
-    container.textContent = 'Training video preview';
-    return true;
-  }
-  let url;
-  try { url = new URL(configuredVideo); } catch { return false; }
-  if (url.protocol !== 'https:' || url.username || url.password) return false;
+  const url = trainingUrl(configuredVideo);
+  if (!url) return false;
   if (/\.(mp4|webm)$/i.test(url.pathname)) {
-    let captions;
-    try {
-      const candidate = new URL(configuredCaptions);
-      if (candidate.protocol === 'https:' && !candidate.username && !candidate.password) captions = candidate.href;
-    } catch { /* Captions may be embedded in the supplied source. */ }
-    const video = mountTrainingVideo(container, url.href, captions);
-    if (document.querySelector('.training-guide')) {
-      video.setAttribute('aria-label', 'Introduction to TimeBack');
-      video.addEventListener('error', () => { container.hidden = true; }, {once: true});
-    }
+    mountTrainingVideo(container, url.href, trainingUrl(configuredCaptions)?.href);
     return true;
   }
+  if (url.protocol !== 'https:') return false;
   const frame = document.createElement('iframe');
   frame.loading = 'lazy';
   frame.src = url.href;
@@ -292,7 +292,21 @@ function safeLink(id, value) {
   link.hidden = false;
 }
 
-function showReceipt(result) {
+function celebrate() {
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const burst = byId('celebration'); burst.replaceChildren();
+    for (let n = 0; n < 28; n++) {
+      const piece = document.createElement('i');
+      piece.style.setProperty('--x', `${(Math.random() - .5) * 650}px`);
+      piece.style.setProperty('--turn', `${Math.random() * 600 - 300}deg`);
+      piece.style.setProperty('--delay', `${Math.random() * .2}s`);
+      burst.append(piece);
+    }
+    setTimeout(() => burst.replaceChildren(), 2200);
+  }
+}
+
+function showReceipt(result, celebrateSetup = false) {
   if (!result.claimed || result.chapter?.status !== 'official') throw Error('Chapter setup has not completed.');
   byId('done-sub').textContent = result.chapter.name;
   safeLink('intro-slides', result.kitUrl || configuredKit);
@@ -303,7 +317,7 @@ function showReceipt(result) {
   if (test || result.publication?.status === 'test-only') {
     message = 'Test setup only. No email was sent.';
   } else if (status === 'sent') {
-    message = 'Your private chapter management link was sent to your email.';
+    message = 'Check your inbox for “Edit your TimeBack chapter profile.” Keep the link private.';
   } else if (status === 'unknown' || status === 'sending') {
     message = 'Your private chapter management email is being checked. Do not repeat setup.';
   } else if (status === 'pending') {
@@ -313,9 +327,10 @@ function showReceipt(result) {
   } else {
     message = 'Your chapter is recorded. Email delivery status is unavailable.';
   }
-  if (profileStatus === 'sent') message += ' Your profile editing link was also sent.';
+  if (!test && profileStatus === 'sent') message += ' We also emailed your personal profile link.';
   feedback(byId('email-confirmation'), message);
   openStep(steps.length - 1);
+  if (celebrateSetup) celebrate();
 }
 
 async function confirmChapter() {
@@ -326,11 +341,11 @@ async function confirmChapter() {
     if (demo) {
       showReceipt({
         claimed: true,
-        chapter: {name: chapterName.value.trim(), status: 'official'},
+        chapter: {name: chapterName(), status: 'official'},
         publication: {status: 'test-only'},
         ownerLinkEmailStatus: 'disabled',
         recognitionEmailStatus: 'disabled'
-      });
+      }, true);
       feedback(byId('email-confirmation'), '');
       byId('demo-note').hidden = false;
       return;
@@ -341,7 +356,7 @@ async function confirmChapter() {
       school: school.value.trim(),
       country: country.value.trim(),
       email: email.value.trim().toLowerCase(),
-      chapter: chapterName.value.trim(),
+      chapter: chapterName(),
       activityResponse: byId('activity-response').value.trim(),
       description: byId('profile-description').value.trim(),
       trainingCompleted,
@@ -351,7 +366,7 @@ async function confirmChapter() {
       ...(photoData ? {photo: photoData} : {})
     };
     const result = await request('/confirm', 'POST', payload, invitation);
-    showReceipt(result);
+    showReceipt(result, true);
   } catch (error) {
     const retryMessage = recoverVerification(error);
     if (retryMessage) {
@@ -371,11 +386,10 @@ function seedDemo() {
   school.value = 'San Mateo High School';
   country.value = 'United States';
   email.value = 'morgan@example.com';
-  byId('activity-response').value = 'I’d like to run short workshops where students try a planning method they can use right away. At my school, I’d use examples from exam weeks and after-school activities. I’d ask students what makes their schedules hard to manage and use their feedback to shape future meetings.';
+  byId('activity-response').value = 'I’d invite ninth graders to a workshop in our school library before finals. We’d use our actual exam schedule to plan a week of studying around sports, jobs, and time with friends. Everyone would leave with a plan they could try the next day.';
   byId('profile-description').value = 'Our chapter helps students make time for school, activities, and rest. At San Mateo High School, we’ll run practical workshops on planning busy weeks and staying focused.';
 }
 
-chapterName.addEventListener('input', () => { chapterNameEdited = true; });
 email.addEventListener('input', () => {
   if (email.value.trim().toLowerCase() === email.dataset.pendingAddress) return;
   resetVerification(true);
@@ -443,7 +457,6 @@ document.querySelectorAll('form[data-step]').forEach(form => {
     if (form.id === 'start') [leadName, city, school, country].forEach(field => { field.value = field.value.trim(); });
     if (!form.reportValidity()) return;
     if (form.id === 'setup') {
-      chapterName.value = chapterName.value.trim();
       if (!demo) {
         busy(true);
         try {
