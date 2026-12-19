@@ -175,8 +175,10 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 }
 .skip-photo { justify-self: start; margin-inline-start: calc(var(--avatar-size) + var(--avatar-gap)); padding: 0; }
 .skip-photo:hover, .resend-code:enabled:hover { color: var(--ink); }
-.resend-code { padding-inline: 0; }
-.resend-code:disabled { opacity: .7; cursor: default; }
+.resend-code { padding-inline: 0; color: var(--blue); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.resend-code:disabled { color: var(--body); text-decoration: none; font-weight: 400; cursor: default; }
+#email-action:disabled { background: var(--ink); cursor: progress; }
+#email-action:disabled [aria-hidden="true"] { display: none; }
 .chapter-preview { margin-block: var(--step-gap); border-block: 1px solid var(--rule); }
 .chapter-preview { padding-block: clamp(16px, 3.8vw, 22px); }
 .chapter-preview section { margin-top: clamp(15px, 3.6vw, 22px); }
@@ -251,7 +253,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   line-height: 1.2;
   transition: background .2s;
 }
-.continue span { flex: none; font-size: 19px; }
+.continue span[aria-hidden="true"] { flex: none; font-size: 19px; }
 .continue:hover { background: #354e7e; }
 #training-continue[aria-disabled="true"] { background: var(--rule); border-color: var(--rule); color: #47546a; cursor: not-allowed; }
 #training-feedback { flex: 1 0 min(100%, 16rem); margin: 0; font-size: 16px; line-height: 1.4; }
@@ -292,7 +294,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   .chapter-leader img, .chapter-monogram { width: 64px; height: 64px; }
   .field input { min-height: 50px; }
   .continue { min-height: 60px; padding-inline: 28px; gap: 24px; }
-  .continue span { font-size: 23px; }
+  .continue span[aria-hidden="true"] { font-size: 23px; }
 }
 
 /* Give the film more room without changing the width of the other steps. */

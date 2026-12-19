@@ -24,6 +24,9 @@ const country = byId('country');
 const chapterName = () => 'TimeBack at ' + school.value.trim();
 const email = byId('email');
 const code = byId('email-code');
+const codeEntry = byId('email-verify');
+const emailStatus = byId('email-status');
+const emailAction = byId('email-action-label');
 const photoFile = byId('photo-file');
 const photoPreview = byId('photo-preview');
 const photoPlaceholder = byId('photo-placeholder');
@@ -209,27 +212,34 @@ function busy(isBusy) {
   if (!isBusy) busyStep = null;
 }
 
-function cooldown(seconds) {
+function showCodeEntry(show) {
+  codeEntry.hidden = !show;
+  code.required = show;
+  byId('email-title').textContent = show ? 'Check your email' : 'Enter your email';
+  emailAction.textContent = demo || show || verifiedEmail ? 'Continue' : 'Get code';
+}
+
+function cooldown(resendAt = 0) {
   clearTimeout(resendTimer);
-  resendCode.disabled = true;
-  resendTimer = setTimeout(() => {
-    resendTimer = null;
-    resendCode.disabled = sending;
-  }, seconds * 1000);
+  function update() {
+    const left = Math.max(0, Math.ceil((resendAt - Date.now()) / 1000));
+    const remaining = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+    resendCode.textContent = left ? 'Resend code in ' + remaining : 'Resend code';
+    resendCode.disabled = sending || left > 0;
+    resendTimer = left ? setTimeout(update, Math.min(1000, resendAt - Date.now())) : null;
+  }
+  update();
 }
 
 function currentAddress(address) {
-  if (email.value.trim().toLowerCase() !== address) throw Error('Your email changed. Continue again with the new address.');
+  if (email.value.trim().toLowerCase() !== address) throw Error('Your email changed. Get a new code for this address.');
 }
 
 function resetVerification(newInvitation) {
   verifiedEmail = '';
   code.value = '';
-  code.required = false;
-  byId('email-verify').hidden = true;
-  clearTimeout(resendTimer);
-  resendTimer = null;
-  resendCode.disabled = false;
+  showCodeEntry(false);
+  cooldown();
   if (newInvitation) {
     invitation = '';
     email.dataset.pendingAddress = '';
@@ -240,41 +250,40 @@ function resetVerification(newInvitation) {
 function recoverVerification(error) {
   if (error.code === 'invitation_expired' || error.code === 'invalid_winter_invitation') {
     resetVerification(true);
-    return 'Your setup session expired. Continue to request a new code.';
+    return 'Your setup session expired. Request a new code below.';
   }
   if (error.code === 'email_verification_required') {
     resetVerification(false);
-    return 'Your email verification expired. Continue to request a new code.';
+    return 'Your email verification expired. Request a new code below.';
   }
   return '';
 }
 
-async function sendCode(address) {
+async function sendCode(address, resend = false) {
   const sent = await request('/email-code', 'POST', {email: address}, invitation);
   currentAddress(address);
   const delivered = ['sent', 'sending', 'unknown', 'test-only'].includes(sent.status);
   if (!delivered) {
-    feedback(byId('email-status'), 'The verification code could not be sent. Try again shortly.');
+    feedback(emailStatus, 'The verification code could not be sent. Try again shortly.');
     return false;
   }
+  const resendAt = Date.now() + (sent.retryAfter || 60) * 1000;
   try {
-    sessionStorage.setItem(invitationStorageKey, JSON.stringify({joinKey, invitation, address}));
+    sessionStorage.setItem(invitationStorageKey, JSON.stringify({joinKey, invitation, address, resendAt}));
   } catch { /* Browser storage is optional. */ }
   code.value = '';
-  code.required = true;
-  byId('email-verify').hidden = false;
-  feedback(byId('email-status'), sent.status === 'test-only'
+  showCodeEntry(true);
+  feedback(emailStatus, sent.status === 'test-only'
     ? 'Test code: ' + sent.testCode
     : sent.status === 'sent'
-      ? 'Enter the code sent to your email.'
-      : 'Email delivery is being checked. Check for a code before trying again.');
-  cooldown(sent.retryAfter || 60);
+      ? (resend ? 'We sent a new code. Use the most recent email.' : 'We sent your code. If you don’t see it, check your spam folder.')
+      : 'Your code may still be on its way. Check your inbox and spam folder.');
+  cooldown(resendAt);
   return true;
 }
 
 async function verifyEmail() {
   const address = email.value.trim().toLowerCase();
-  if (verifiedEmail === address) return true;
   if (email.dataset.pendingAddress !== address) {
     const started = await request('/start', 'POST', {email: address}, joinKey);
     currentAddress(address);
@@ -284,7 +293,7 @@ async function verifyEmail() {
     await sendCode(address);
     return false;
   }
-  if (byId('email-verify').hidden) {
+  if (codeEntry.hidden) {
     await sendCode(address);
     return false;
   }
@@ -295,7 +304,9 @@ async function verifyEmail() {
   await request('/verify-email', 'POST', {email: address, code: code.value.trim()}, invitation);
   currentAddress(address);
   verifiedEmail = address;
-  feedback(byId('email-status'), 'Email verified.');
+  code.value = '';
+  showCodeEntry(false);
+  feedback(emailStatus, 'Email verified.');
   return true;
 }
 
@@ -388,7 +399,7 @@ async function confirmChapter() {
   } catch (error) {
     const retryMessage = recoverVerification(error);
     if (retryMessage) {
-      feedback(byId('email-status'), retryMessage);
+      feedback(emailStatus, retryMessage);
       openStep(steps.indexOf(byId('setup')));
     } else {
       feedback(byId('submit-status'), error.message);
@@ -411,18 +422,49 @@ function seedDemo() {
 email.addEventListener('input', () => {
   if (email.value.trim().toLowerCase() === email.dataset.pendingAddress) return;
   resetVerification(true);
-  feedback(byId('email-status'), '');
+  feedback(emailStatus, '');
 });
-resendCode.addEventListener('click', async () => {
-  if (sending || !invitation || email.dataset.pendingAddress !== email.value.trim().toLowerCase()) return;
+async function runEmailAction(resend = false) {
+  if (verifiedEmail && verifiedEmail === email.value.trim().toLowerCase()) return true;
+  const checking = !resend && !codeEntry.hidden;
   busy(true);
+  feedback(emailStatus, '');
+  if (resend) resendCode.textContent = 'Resending code…';
+  else emailAction.textContent = checking ? 'Checking code…' : 'Sending code…';
+  const slow = setTimeout(() => {
+    feedback(emailStatus, checking
+      ? 'Still checking your code. Please keep this page open.'
+      : 'Still sending your code. Please keep this page open.');
+  }, 5000);
   try {
-    await sendCode(email.value.trim().toLowerCase());
+    if (resend) {
+      await sendCode(email.value.trim().toLowerCase(), true);
+      return false;
+    }
+    return await verifyEmail();
   } catch (error) {
-    feedback(byId('email-status'), recoverVerification(error) || error.message);
+    const messages = {
+      invalid_or_expired_verification_code: 'That code is incorrect or expired. Try the latest code from your email.',
+      verification_resend_wait: 'Please wait a minute between code requests.',
+      verification_daily_limit: 'You’ve reached today’s code limit. Try again tomorrow.'
+    };
+    feedback(emailStatus, recoverVerification(error) || messages[error.code] || error.message);
+    return false;
   } finally {
+    clearTimeout(slow);
     busy(false);
+    showCodeEntry(!codeEntry.hidden);
+    if (resend && resendTimer === null) resendCode.textContent = 'Resend code';
+    if (!codeEntry.hidden && !verifiedEmail) {
+      code.focus();
+      if (checking) code.select();
+    }
   }
+}
+
+resendCode.addEventListener('click', () => {
+  if (sending || resendTimer !== null || !invitation || email.dataset.pendingAddress !== email.value.trim().toLowerCase()) return;
+  runEmailAction(true);
 });
 document.querySelectorAll('[data-back]').forEach(button => {
   button.addEventListener('click', () => openStep(currentStep - 1));
@@ -474,19 +516,7 @@ document.querySelectorAll('form[data-step]').forEach(form => {
     if (sending) return;
     if (form.id === 'start') [leadName, city, school, country].forEach(field => { field.value = field.value.trim(); });
     if (!form.reportValidity()) return;
-    if (form.id === 'setup') {
-      if (!demo) {
-        busy(true);
-        try {
-          if (!await verifyEmail()) return;
-        } catch (error) {
-          feedback(byId('email-status'), recoverVerification(error) || error.message);
-          return;
-        } finally {
-          busy(false);
-        }
-      }
-    }
+    if (form.id === 'setup' && !demo && !(await runEmailAction())) return;
     if (form.id === 'personalize' && photoFile.files.length && !photoData) {
       feedback(photoFeedback, 'Your photo is loading.');
       return;
@@ -509,7 +539,10 @@ document.querySelectorAll('form[data-step]').forEach(form => {
 });
 
 async function initialize() {
-  if (demo) seedDemo();
+  if (demo) {
+    seedDemo();
+    showCodeEntry(false);
+  }
   if (!demo) {
     if (!joinKey || !/^[A-Za-z0-9_-]{43}$/.test(joinKey)) {
       byId('entry-status').textContent = 'Open the chapter setup link shared by TimeBack.';
@@ -537,10 +570,9 @@ async function initialize() {
         invitation = saved.invitation;
         email.value = saved.address;
         email.dataset.pendingAddress = saved.address;
-        code.required = true;
-        byId('email-verify').hidden = false;
-        resendCode.disabled = false;
-        feedback(byId('email-status'), 'Enter your code or request a new one.');
+        showCodeEntry(true);
+        cooldown(Number.isFinite(saved.resendAt) ? saved.resendAt : 0);
+        feedback(emailStatus, 'Enter the most recent code from your email.');
       }
     } catch (error) {
       recoverVerification(error);

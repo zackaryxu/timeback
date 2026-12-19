@@ -12,8 +12,8 @@
   <meta name="color-scheme" content="light">
   <title>Winter Chapter Onboarding · TimeBack</title>
   <link rel="icon" href="../assets/timeback-logo.svg">
-  <link rel="stylesheet" href="../assets/winter-onboarding.css?v=cohort-a8a430dc-4">
-  <script src="../assets/winter-onboarding.js?v=cohort-a8a430dc-4" defer></script>
+  <link rel="stylesheet" href="../assets/winter-onboarding.css?v=cohort-a8a430dc-5">
+  <script src="../assets/winter-onboarding.js?v=cohort-a8a430dc-5" defer></script>
 </head>
 <body>
   <main class="flow" aria-label="Chapter lead onboarding">
@@ -107,21 +107,21 @@
     </form>
 
     <form data-step id="setup" hidden>
-      <h1 tabindex="-1">Enter your email</h1>
+      <h1 tabindex="-1" id="email-title">Enter your email</h1>
       <p class="intro" id="chapter-name"></p>
       <label class="field" for="email">Email
         <input id="email" type="email" maxlength="254" required autocomplete="email">
       </label>
       <div id="email-verify" hidden>
         <label class="field" for="email-code">Six-digit code
-          <input id="email-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}">
+          <input id="email-code" inputmode="numeric" aria-describedby="email-status" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}">
         </label>
         <button type="button" class="resend-code" id="resend-code" disabled>Resend code</button>
       </div>
       <p class="feedback" id="email-status" role="status"></p>
       <div class="actions">
         <button type="button" class="back" data-back>Back</button>
-        <button type="submit" class="continue">Continue <span aria-hidden="true">→</span></button>
+        <button type="submit" class="continue" id="email-action"><span id="email-action-label">Get code</span> <span aria-hidden="true">→</span></button>
       </div>
     </form>
 
