@@ -93,6 +93,33 @@ function releasePhoto() {
   photoAction.textContent = 'Upload a profile photo';
 }
 
+function requireTrainingPlayback(video) {
+  // Keep the button focusable so a tap or keyboard attempt can explain the wait.
+  trainingContinue.setAttribute('aria-disabled', 'true');
+  trainingFeedback.classList.add('watch-hint');
+  feedback(trainingFeedback, 'Please watch the full video. Continue unlocks after 1 minute.');
+
+  function checkPlayback() {
+    // Native played ranges exclude pauses, skipped sections and duplicate replays.
+    const ranges = video.played;
+    let watched = 0;
+    for (let i = 0; i < ranges.length; i++) watched += ranges.end(i) - ranges.start(i);
+    if (watched < 60) return;
+    video.removeEventListener('timeupdate', checkPlayback);
+    trainingContinue.removeAttribute('aria-disabled');
+    trainingFeedback.classList.remove('watch-hint');
+    feedback(trainingFeedback, '');
+  }
+
+  video.addEventListener('timeupdate', checkPlayback);
+  video.addEventListener('error', () => {
+    if (trainingContinue.hasAttribute('aria-disabled')) {
+      trainingFeedback.classList.remove('watch-hint');
+      feedback(trainingFeedback, 'The video couldn’t load. Refresh to try again.');
+    }
+  }, {once: true});
+}
+
 function mountTrainingVideo(container, url, captions) {
   const video = document.createElement('video');
   if (captions && new URL(captions, location.href).origin !== location.origin) video.crossOrigin = 'anonymous';
@@ -115,16 +142,7 @@ function mountTrainingVideo(container, url, captions) {
     container.hidden = true;
     byId('training').querySelector('.training-guide').hidden = false;
   }, {once: true});
-  if (!demo && !test) {
-    trainingContinue.disabled = true;
-    video.addEventListener('ended', () => {
-      trainingContinue.disabled = false;
-      feedback(trainingFeedback, '');
-    }, {once: true});
-    video.addEventListener('error', () => {
-      if (trainingContinue.disabled) feedback(trainingFeedback, 'The video couldn’t load. Refresh to try again.');
-    }, {once: true});
-  }
+  if (!demo && !test) requireTrainingPlayback(video);
   container.replaceChildren(video);
 }
 
@@ -309,7 +327,7 @@ function celebrate() {
 function showReceipt(result, celebrateSetup = false) {
   if (!result.claimed || result.chapter?.status !== 'official') throw Error('Chapter setup has not completed.');
   byId('done-sub').textContent = result.chapter.name;
-  safeLink('intro-slides', result.kitUrl || configuredKit);
+  safeLink('intro-slides', configuredKit || result.kitUrl);
   safeLink('chapter-page', result.publication?.status === 'published' ? result.chapterUrl : null);
   const status = result.ownerLinkEmailStatus;
   const profileStatus = result.recognitionEmailStatus;
@@ -478,7 +496,10 @@ document.querySelectorAll('form[data-step]').forEach(form => {
       return;
     }
     if (form.id === 'training') {
-      if (trainingContinue.disabled) return;
+      if (trainingContinue.hasAttribute('aria-disabled')) {
+        trainingFeedback.classList.remove('watch-hint');
+        return;
+      }
       trainingCompleted = true;
     }
     const response = form.querySelector('textarea');

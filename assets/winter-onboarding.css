@@ -253,7 +253,10 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 }
 .continue span { flex: none; font-size: 19px; }
 .continue:hover { background: #354e7e; }
-#training .continue:disabled { background: var(--rule); border-color: var(--rule); color: var(--muted); cursor: not-allowed; }
+#training-continue[aria-disabled="true"] { background: var(--rule); border-color: var(--rule); color: #47546a; cursor: not-allowed; }
+#training-feedback { flex: 1 0 min(100%, 16rem); margin: 0; font-size: 16px; line-height: 1.4; }
+#training-feedback.watch-hint { visibility: hidden; }
+#training-continue:is(:hover, :focus-visible) + #training-feedback.watch-hint { visibility: visible; }
 .back {
   border: 0;
   background: transparent;
@@ -319,5 +322,6 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   #training .training-video { grid-area: 1 / 1 / 3 / 2; width: 100%; margin-top: 0; }
   #training h1 { font-size: clamp(22px, 3vw, 27px); align-self: end; }
   #training .actions { align-self: start; margin-top: 0; gap: 8px; }
+  #training-feedback { font-size: 14px; }
   #training .continue { padding-inline: 12px; font-size: 16px; gap: 8px; min-height: 44px; }
 }
