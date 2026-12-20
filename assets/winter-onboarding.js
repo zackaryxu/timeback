@@ -43,6 +43,56 @@ let trainingCompleted = false;
 let sending = false;
 let busyStep = null;
 let resendTimer = null;
+let resendDeadline = 0;
+let journey = null;
+let playedRanges = [];
+let playhead = 0;
+let savedSecond = -1;
+const draftFields = [leadName, city, school, country, byId('activity-response'), byId('profile-description'), email];
+
+function saveProgress() {
+  if (!journey) return;
+  const step = steps[currentStep].id;
+  if (step === 'done') return;
+  const values = Object.fromEntries(draftFields.map(field => [field.id, field.value]));
+  journey.saveDraft({step, values, photoData, configuredVideo, playedRanges, playhead, trainingCompleted,
+    ...(invitation && email.dataset.pendingAddress === email.value.trim().toLowerCase()
+      ? {invitation, resendAt:resendDeadline} : {})});
+}
+
+function restoreProgress(draft) {
+  if (!draft?.values || draft.done) return 0;
+  const index = steps.findIndex(el => el.id === draft.step && el.id !== 'done');
+  if (index < 0) return 0;
+  for (const field of draftFields) {
+    const value = draft.values[field.id];
+    if (typeof value === 'string' && value.length <= field.maxLength) field.value = value;
+  }
+  if (draft.configuredVideo === configuredVideo && Array.isArray(draft.playedRanges)) {
+    playedRanges = draft.playedRanges.filter(range => Array.isArray(range) && range.length === 2 &&
+      range.every(Number.isFinite) && range[0] >= 0 && range[0] < range[1] && range[1] <= 7200);
+    playhead = Number.isFinite(draft.playhead) ? draft.playhead : 0;
+    trainingCompleted = draft.trainingCompleted === true && watchedSeconds() >= 60;
+  }
+  if (typeof draft.photoData === 'string' && draft.photoData.length <= 700000 && /^\/9j\/[A-Za-z0-9+/]+=*$/.test(draft.photoData)) {
+    photoData = draft.photoData;
+    photoUrl = 'data:image/jpeg;base64,' + photoData;
+    photoPreview.src = photoUrl;
+    photoPreview.hidden = false;
+    photoPlaceholder.hidden = true;
+    photoAction.textContent = 'Change photo';
+  }
+  const required = {start:[leadName,city,school,country],activity:[byId('activity-response')],profile:[byId('profile-description')]};
+  for (let n = 1; n < index; n++) {
+    const id = steps[n].id;
+    if ((id === 'training' && !trainingCompleted) || required[id]?.some(field=>!field.value.trim())) return n;
+  }
+  return index;
+}
+
+function watchedSeconds() {
+  return playedRanges.reduce((sum,[a,b])=>sum+b-a,0);
+}
 
 function feedback(element, message) {
   element.textContent = message;
@@ -61,6 +111,10 @@ function openStep(index, focus = true) {
   progress.value = index;
   if (steps[index].id === 'setup') byId('chapter-name').textContent = chapterName();
   if (steps[index].id === 'review') prepareReview();
+  if (journey) {
+    journey.step(steps[index].id === 'done' ? 'receipt' : steps[index].id);
+    saveProgress();
+  }
   if (focus) {
     window.scrollTo(0, 0);
     steps[index].querySelector('h1').focus({ preventScroll: true });
@@ -87,7 +141,7 @@ function prepareReview() {
 
 function releasePhoto() {
   photoRevision++;
-  if (photoUrl) URL.revokeObjectURL(photoUrl);
+  if (photoUrl.startsWith('blob:')) URL.revokeObjectURL(photoUrl);
   photoUrl = '';
   photoData = '';
   photoPreview.removeAttribute('src');
@@ -97,25 +151,48 @@ function releasePhoto() {
 }
 
 function requireTrainingPlayback(video) {
+  const earlierVisits = playedRanges;
   // Keep the button focusable so a tap or keyboard attempt can explain the wait.
   trainingContinue.setAttribute('aria-disabled', 'true');
   trainingFeedback.classList.add('watch-hint');
   feedback(trainingFeedback, 'Please watch the full video. Continue unlocks after 1 minute.');
 
   function checkPlayback() {
-    // Native played ranges exclude pauses, skipped sections and duplicate replays.
+    // Union distinct played ranges across visits, ignoring seeks and repeats.
     const ranges = video.played;
-    let watched = 0;
-    for (let i = 0; i < ranges.length; i++) watched += ranges.end(i) - ranges.start(i);
+    const combined = earlierVisits.map(range=>range.slice());
+    for (let i = 0; i < ranges.length; i++) combined.push([ranges.start(i),ranges.end(i)]);
+    playedRanges = [];
+    for (const [start,end] of combined.sort((a,b)=>a[0]-b[0])) {
+      const prev = playedRanges.at(-1);
+      if (prev && start <= prev[1]) prev[1] = Math.max(end,prev[1]);
+      else if (end > start) playedRanges.push([start,end]);
+    }
+    const watched = watchedSeconds();
+    if (video.readyState && !video.seeking) playhead = video.currentTime;
+    if (journey && steps[currentStep].id === 'training') {
+      journey.watch(watched);
+      if (savedSecond !== Math.floor(watched) || video.paused) {
+        savedSecond = Math.floor(watched);
+        saveProgress();
+      }
+    }
     if (watched < 60) return;
-    video.removeEventListener('timeupdate', checkPlayback);
+    if (trainingContinue.hasAttribute('aria-disabled') && steps[currentStep].id === 'training') journey?.mark('unlock');
     trainingContinue.removeAttribute('aria-disabled');
     trainingFeedback.classList.remove('watch-hint');
     feedback(trainingFeedback, '');
   }
 
   video.addEventListener('timeupdate', checkPlayback);
+  video.addEventListener('pause',checkPlayback);
+  video.addEventListener('playing',()=>journey?.mark('play'));
+  if (playhead > 0) video.addEventListener('loadedmetadata',()=>{
+    if (playhead < video.duration) video.currentTime = playhead;
+  },{once:true});
+  if (playedRanges.length) checkPlayback();
   video.addEventListener('error', () => {
+    journey?.mark('playError');
     if (trainingContinue.hasAttribute('aria-disabled')) {
       trainingFeedback.classList.remove('watch-hint');
       feedback(trainingFeedback, 'The video couldn’t load. Refresh to try again.');
@@ -184,6 +261,7 @@ function renderTraining() {
 async function request(path, method, payload, bearer) {
   const response = await fetch(api + path, {
     method,
+    ...(path === '/receipt' && typeof AbortSignal.timeout === 'function' ? {signal:AbortSignal.timeout(20000)} : {}),
     headers: {
       Authorization: 'Bearer ' + bearer,
       ...(payload ? {'Content-Type': 'application/json'} : {})
@@ -220,6 +298,7 @@ function showCodeEntry(show) {
 }
 
 function cooldown(resendAt = 0) {
+  resendDeadline = resendAt;
   clearTimeout(resendTimer);
   function update() {
     const left = Math.max(0, Math.ceil((resendAt - Date.now()) / 1000));
@@ -268,9 +347,11 @@ async function sendCode(address, resend = false) {
     return false;
   }
   const resendAt = Date.now() + (sent.retryAfter || 60) * 1000;
-  try {
-    sessionStorage.setItem(invitationStorageKey, JSON.stringify({joinKey, invitation, address, resendAt}));
-  } catch { /* Browser storage is optional. */ }
+  if (!journey) {
+    try {
+      sessionStorage.setItem(invitationStorageKey, JSON.stringify({joinKey, invitation, address, resendAt}));
+    } catch { /* Browser storage is optional. */ }
+  }
   code.value = '';
   showCodeEntry(true);
   feedback(emailStatus, sent.status === 'test-only'
@@ -279,17 +360,28 @@ async function sendCode(address, resend = false) {
       ? (resend ? 'We sent a new code. Use the most recent email.' : 'We sent your code. If you don’t see it, check your spam folder.')
       : 'Your code may still be on its way. Check your inbox and spam folder.');
   cooldown(resendAt);
+  journey?.mark('codeField');
+  saveProgress();
   return true;
 }
 
 async function verifyEmail() {
   const address = email.value.trim().toLowerCase();
   if (email.dataset.pendingAddress !== address) {
-    const started = await request('/start', 'POST', {email: address}, joinKey);
+    let started;
+    try {
+      started = await request('/start', 'POST', {email: address, ...(journey ? {journey:journey.id} : {})}, joinKey);
+    } catch (error) {
+      // An older service can reject the optional field before issuance.
+      // Never retry an uncertain request or the code email itself.
+      if (!journey || error.code !== 'unsupported_field') throw error;
+      started = await request('/start','POST',{email:address},joinKey);
+    }
     currentAddress(address);
     invitation = started.invitation;
     if (!invitation) throw Error('Could not start email verification.');
     email.dataset.pendingAddress = address;
+    saveProgress();
     await sendCode(address);
     return false;
   }
@@ -358,6 +450,11 @@ function showReceipt(result, celebrateSetup = false) {
   }
   if (!test && profileStatus === 'sent') message += ' We also emailed your personal profile link.';
   feedback(byId('email-confirmation'), message);
+  if (journey) {
+    journey.saveDraft({done:true, invitation});
+    byId('save-warning').hidden = true;
+    try { sessionStorage.removeItem(invitationStorageKey); } catch { /* Storage is optional. */ }
+  }
   openStep(steps.length - 1);
   if (celebrateSetup) celebrate();
 }
@@ -394,9 +491,11 @@ async function confirmChapter() {
       emailConsent: byId('email-consent').checked,
       ...(photoData ? {photo: photoData} : {})
     };
+    journey?.mark('submit');
     const result = await request('/confirm', 'POST', payload, invitation);
     showReceipt(result, true);
   } catch (error) {
+    journey?.mark('submitError');
     const retryMessage = recoverVerification(error);
     if (retryMessage) {
       feedback(emailStatus, retryMessage);
@@ -427,11 +526,13 @@ email.addEventListener('input', () => {
 async function runEmailAction(resend = false) {
   if (verifiedEmail && verifiedEmail === email.value.trim().toLowerCase()) return true;
   const checking = !resend && !codeEntry.hidden;
+  journey?.mark(resend ? 'resend' : checking ? 'submitCode' : 'request');
   busy(true);
   feedback(emailStatus, '');
   if (resend) resendCode.textContent = 'Resending code…';
   else emailAction.textContent = checking ? 'Checking code…' : 'Sending code…';
   const slow = setTimeout(() => {
+    if (!checking && !resend) journey?.mark('slowCode');
     feedback(emailStatus, checking
       ? 'Still checking your code. Please keep this page open.'
       : 'Still sending your code. Please keep this page open.');
@@ -443,6 +544,7 @@ async function runEmailAction(resend = false) {
     }
     return await verifyEmail();
   } catch (error) {
+    journey?.mark(error.code === 'invalid_or_expired_verification_code' ? 'badCode' : 'codeError');
     const messages = {
       invalid_or_expired_verification_code: 'That code is incorrect or expired. Try the latest code from your email.',
       verification_resend_wait: 'Please wait a minute between code requests.',
@@ -453,6 +555,7 @@ async function runEmailAction(resend = false) {
   } finally {
     clearTimeout(slow);
     busy(false);
+    saveProgress();
     showCodeEntry(!codeEntry.hidden);
     if (resend && resendTimer === null) resendCode.textContent = 'Resend code';
     if (!codeEntry.hidden && !verifiedEmail) {
@@ -470,6 +573,7 @@ document.querySelectorAll('[data-back]').forEach(button => {
   button.addEventListener('click', () => openStep(currentStep - 1));
 });
 byId('skip-photo').addEventListener('click', () => {
+  journey?.mark('skip');
   photoFile.value = '';
   releasePhoto();
   feedback(photoFeedback, '');
@@ -477,6 +581,7 @@ byId('skip-photo').addEventListener('click', () => {
 });
 photoFile.addEventListener('change', async () => {
   releasePhoto();
+  saveProgress();
   const revision = photoRevision;
   const file = photoFile.files[0];
   feedback(photoFeedback, '');
@@ -504,8 +609,10 @@ photoFile.addEventListener('change', async () => {
     photoPreview.hidden = false;
     photoPlaceholder.hidden = true;
     photoAction.textContent = 'Change photo';
+    saveProgress();
   } catch (error) {
     if (revision !== photoRevision) return;
+    journey?.mark('photoError');
     photoFile.value = '';
     feedback(photoFeedback, error.message === 'Choose a smaller photo.' ? error.message : 'Choose a valid image file.');
   }
@@ -527,6 +634,7 @@ document.querySelectorAll('form[data-step]').forEach(form => {
     }
     if (form.id === 'training') {
       if (trainingContinue.hasAttribute('aria-disabled')) {
+        journey?.mark('early');
         trainingFeedback.classList.remove('watch-hint');
         return;
       }
@@ -534,11 +642,13 @@ document.querySelectorAll('form[data-step]').forEach(form => {
     }
     const response = form.querySelector('textarea');
     if (response) response.value = response.value.trim();
+    if (form.id === 'personalize') journey?.mark(photoData ? 'photo' : 'skip');
     openStep(currentStep + 1);
   });
 });
 
 async function initialize() {
+  let initialStep = 0;
   if (demo) {
     seedDemo();
     showCodeEntry(false);
@@ -554,32 +664,77 @@ async function initialize() {
       byId('entry-status').hidden = false;
       return;
     }
+    let draft;
+    if (!test && !localhost && params.get('qa') !== '1' && location.origin === 'https://jointimeback.org' &&
+        apiBase === 'https://msdawliajqdgungoaqvc.supabase.co/functions/v1/timeback-chapters' &&
+        window.openWinterProgress) {
+      try {
+        journey = await window.openWinterProgress(joinKey,api);
+        draft = await journey.readDraft();
+        initialStep = restoreProgress(draft);
+        const note = byId('save-note');
+        if (!journey.persistent) note.textContent = 'Keep this tab open to save your progress. We count steps and return visits to improve signup.';
+        note.hidden = false;
+        for (const field of draftFields) field.addEventListener('input',()=>{
+          journey.input();
+          saveProgress();
+        });
+        for (const control of byId('review').querySelectorAll('input[type=checkbox]')) control.checked = false;
+      } catch { /* Unsupported storage or crypto never blocks setup. */ }
+    }
     if (!renderTraining()) {
       byId('entry-status').textContent = 'The training video is not available yet.';
       byId('entry-status').hidden = false;
       return;
     }
-    try {
-      const saved = JSON.parse(sessionStorage.getItem(invitationStorageKey));
-      if (saved?.joinKey === joinKey && /^[A-Za-z0-9_-]{43}$/.test(saved.invitation)) {
+    const status = byId('entry-status');
+    let saved;
+    if (draft?.invitation) {
+      saved = {joinKey, invitation:draft.invitation, address:email.value.trim().toLowerCase(), resendAt:draft.resendAt};
+    } else if (!draft) {
+      try { saved = JSON.parse(sessionStorage.getItem(invitationStorageKey)); } catch { /* Optional storage. */ }
+    }
+    if (saved?.joinKey === joinKey && /^[A-Za-z0-9_-]{43}$/.test(saved.invitation)) {
+      status.textContent = 'Checking your saved progress…';
+      status.hidden = false;
+      try {
         const result = await request('/receipt', 'GET', null, saved.invitation);
+        invitation = saved.invitation;
         if (result.claimed) {
+          status.hidden = true;
           showReceipt(result);
           return;
         }
-        invitation = saved.invitation;
+        if (draft?.done) throw Error('Receipt unavailable');
         email.value = saved.address;
         email.dataset.pendingAddress = saved.address;
-        showCodeEntry(true);
-        cooldown(Number.isFinite(saved.resendAt) ? saved.resendAt : 0);
-        feedback(emailStatus, 'Enter the most recent code from your email.');
+        if (result.verified) {
+          verifiedEmail = saved.address;
+          showCodeEntry(false);
+          feedback(emailStatus,'Email verified.');
+        } else if (result.codePending || !journey || (result.retryAfter || 0) > 0) {
+          showCodeEntry(true);
+          cooldown(Math.max(Number.isFinite(saved.resendAt) ? saved.resendAt : 0,
+            Date.now() + (result.retryAfter || 0)*1000));
+          feedback(emailStatus, 'Enter the most recent code from your email.');
+        } else {
+          resetVerification(false);
+          feedback(emailStatus,'Get a fresh code to continue. Your other answers are saved.');
+        }
+      } catch (error) {
+        const message = recoverVerification(error);
+        if (draft?.done || (!message && draft?.invitation)) {
+          status.textContent = 'We couldn’t check your saved progress. Refresh this page to try again.';
+          return;
+        }
+        if (message) feedback(emailStatus,message);
       }
-    } catch (error) {
-      recoverVerification(error);
+      status.hidden = true;
     }
+    if (!verifiedEmail) initialStep = Math.min(initialStep,steps.indexOf(byId('setup')));
   } else {
     renderTraining();
   }
-  openStep(0, false);
+  openStep(initialStep, false);
 }
 initialize();
