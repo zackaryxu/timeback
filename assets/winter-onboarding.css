@@ -64,6 +64,17 @@ h1 {
   letter-spacing: -.025em;
 }
 #cover .cohort-year { white-space: nowrap; }
+#goal-hint, #finish-goal { color: var(--body); font-size: 15px; line-height: 1.4; text-wrap: pretty; }
+#goal-hint { margin-top: 12px; }
+#finish-goal { color: var(--muted); margin: 10px 0 clamp(16px, 3svh, 26px); font-size: 14px; }
+.flow:has(#finish-goal:not([hidden])) #progress { margin-bottom: 0; }
+#cover .continue { text-align: left; }
+@media (max-width: 360px) {
+  #cover .continue { padding-inline: 12px; gap: 8px; font-size: 15px; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #finish-goal { margin-block: 5px 9px; font-size: 13px; }
+}
 .save-note, #save-warning { color: var(--muted); font-size: 14px; line-height: 1.45; margin-block: 18px; }
 #start h1, #setup h1 { margin-bottom: var(--step-gap); }
 .cover-guide { margin-top: clamp(27px, 5vw, 39px); }

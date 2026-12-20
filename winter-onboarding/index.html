@@ -12,15 +12,16 @@
   <meta name="color-scheme" content="light">
   <title>Winter Chapter Onboarding · TimeBack</title>
   <link rel="icon" href="../assets/timeback-logo.svg">
-  <link rel="stylesheet" href="../assets/winter-onboarding.css?v=cohort-a8a430dc-6">
-  <script src="../assets/winter-progress.js?v=cohort-a8a430dc-6" defer></script>
-  <script src="../assets/winter-onboarding.js?v=cohort-a8a430dc-6" defer></script>
+  <link rel="stylesheet" href="../assets/winter-onboarding.css?v=cohort-a8a430dc-7">
+  <script src="../assets/winter-progress.js?v=cohort-a8a430dc-7" defer></script>
+  <script src="../assets/winter-onboarding.js?v=cohort-a8a430dc-7" defer></script>
 </head>
 <body>
   <main class="flow" aria-label="Chapter lead onboarding">
     <p id="entry-status" role="status" hidden></p>
     <p id="save-warning" role="status" hidden>Progress can’t be saved here. Keep this tab open until you finish.</p>
     <progress id="progress" value="0" aria-label="Onboarding progress" hidden></progress>
+    <p id="finish-goal" role="status" hidden></p>
 
     <form data-step id="cover" hidden>
       <h1 tabindex="-1">Welcome to TimeBack’s <span class="cohort-year">2026–27</span> Winter Cohort.</h1>
@@ -40,7 +41,8 @@
           </li>
         </ol>
       </div>
-      <div class="actions"><button class="continue" type="submit">Continue <span aria-hidden="true">→</span></button></div>
+      <div class="actions"><button class="continue" type="submit" aria-describedby="goal-hint"><span id="start-label">Start my leadership training</span> <span aria-hidden="true">→</span></button></div>
+      <p id="goal-hint">Aim to finish within 24 hours of starting.</p>
       <p class="save-note" id="save-note" hidden>Resume in this browser for 7 days. We count steps and return visits to improve signup.</p>
     </form>
 

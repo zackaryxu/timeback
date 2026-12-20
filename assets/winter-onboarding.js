@@ -45,6 +45,38 @@ let busyStep = null;
 let resendTimer = null;
 let resendDeadline = 0;
 let journey = null;
+let goalStarted = null;
+let goalTimer = null;
+const goalDuration = 24 * 60 * 60 * 1000;
+
+function displayGoal() {
+  clearTimeout(goalTimer);
+  const note = byId('finish-goal');
+  const hint = byId('goal-hint');
+  if (!note || !hint) return;
+  const step = steps[currentStep].id;
+  note.hidden = true;
+  if (step === 'done') return;
+  goalStarted ??= journey?.goalStart?.() ?? null;
+  if (!goalStarted) return;
+  const deadline = goalStarted + goalDuration;
+  const left = deadline - Date.now();
+  const message = left > 0
+    ? 'Aim to finish by ' + new Date(deadline).toLocaleString('en-US', {
+        month:'short', day:'numeric', hour:'numeric', minute:'2-digit', timeZoneName:'short'
+      }) + '.'
+    : 'Your 24-hour goal has passed. You can still finish your chapter setup.';
+  if (step === 'cover') {
+    byId('start-label').textContent = 'Continue my training';
+    hint.textContent = message;
+  } else {
+    note.textContent = message;
+    note.hidden = false;
+  }
+  if (left > 0) goalTimer = setTimeout(displayGoal,Math.min(left,goalDuration));
+}
+window.addEventListener('pageshow',()=>{ if (goalStarted) displayGoal(); });
+document.addEventListener('visibilitychange',()=>{ if (!document.hidden && goalStarted) displayGoal(); });
 let playedRanges = [];
 let playhead = 0;
 let savedSecond = -1;
@@ -109,6 +141,7 @@ function openStep(index, focus = true) {
   progress.hidden = false;
   progress.max = steps.length - 1;
   progress.value = index;
+  displayGoal();
   if (steps[index].id === 'setup') byId('chapter-name').textContent = chapterName();
   if (steps[index].id === 'review') prepareReview();
   if (journey) {
@@ -623,6 +656,7 @@ document.querySelectorAll('form[data-step]').forEach(form => {
     if (sending) return;
     if (form.id === 'start') [leadName, city, school, country].forEach(field => { field.value = field.value.trim(); });
     if (!form.reportValidity()) return;
+    if (form.id === 'cover') goalStarted ??= journey?.goalStart?.(true) ?? Date.now();
     if (form.id === 'setup' && !demo && !(await runEmailAction())) return;
     if (form.id === 'personalize' && photoFile.files.length && !photoData) {
       feedback(photoFeedback, 'Your photo is loading.');

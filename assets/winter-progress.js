@@ -26,6 +26,16 @@ window.openWinterProgress = async function openWinterProgress(join, api) {
   const persistent = set(local,'-browser',journey);
   if (!persistent) set(tab,'-browser',journey);
   const area = persistent ? local : tab;
+  // Keep one start per browser and cohort. The goal has no bearing on
+  // invitation validity, verification, playback or eligibility to submit.
+  function goalStart(begin = false) {
+    const saved = get(area,'-goal');
+    if (saved?.id === journey && Number.isSafeInteger(saved.at) && saved.at > 0 && saved.at <= Date.now()) return saved.at;
+    if (!begin) return null;
+    const at = Date.now();
+    set(area,'-goal',{id:journey,at});
+    return at;
+  }
 
   // Only someone opening this cohort link in this browser can resume. The
   // link itself, OTP and consent checkboxes never go into durable storage.
@@ -176,7 +186,7 @@ window.openWinterProgress = async function openWinterProgress(join, api) {
   });
   window.addEventListener('pagehide',leave);
   window.addEventListener('pageshow',event=>{if (event.persisted && current && !document.hidden) step(current);});
-  return {id:journey, persistent, readDraft, saveDraft, step, mark, watch,
+  return {id:journey, persistent, readDraft, saveDraft, goalStart, step, mark, watch,
     input(){
       account();
       // No per-keystroke counters. Snapshot elapsed time at most every five seconds.
