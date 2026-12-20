@@ -3,11 +3,18 @@
   "name": "Alexander Theberge",
   "role": "Chapter Lead",
   "intro": "Chapter Lead · TimeBack at Baxter Academy for Technology & Science",
-  "bio": "",
-  "links": [],
+  "bio": "Hello! My name is Alex, and I'm a current 11th grader at Baxter Academy in Portland, ME. I intend to major in data analysis and public policy & health. Some of my interests include volunteering, baking, video games, and Mahjong.",
+  "links": [
+    {
+      "label": "LinkedIn",
+      "url": "https://www.linkedin.com/in/alexander-theberge-329792379/"
+    }
+  ],
   "photo": null,
   "portraitUrl": "https://jointimeback.org/chapter-content/media/caae196c89321ca9cfea41c1d86a666c.jpg",
   "teamScopes": [
     "chapter"
-  ]
+  ],
+  "updatedAt": "2026-12-20T00:31:46.704Z",
+  "bioUpdatedAt": "2026-12-20T00:31:46.704Z"
 }
