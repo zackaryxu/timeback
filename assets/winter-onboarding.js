@@ -100,7 +100,12 @@ function restoreProgress(draft) {
     const value = draft.values[field.id];
     if (typeof value === 'string' && value.length <= field.maxLength) field.value = value;
   }
-  if (draft.configuredVideo === configuredVideo && Array.isArray(draft.playedRanges)) {
+  // The mobile encode has the same 104-second timeline. Preserve watch credit
+  // from the earlier file only for this specific change in encoding.
+  const sameCut = draft.configuredVideo === configuredVideo ||
+    (configuredVideo.endsWith('/chapter-training-6cd386a9.mp4') &&
+     draft.configuredVideo === configuredVideo.replace('chapter-training-6cd386a9.mp4','chapter-training-a8a430dc.mp4'));
+  if (sameCut && Array.isArray(draft.playedRanges)) {
     playedRanges = draft.playedRanges.filter(range => Array.isArray(range) && range.length === 2 &&
       range.every(Number.isFinite) && range[0] >= 0 && range[0] < range[1] && range[1] <= 7200);
     playhead = Number.isFinite(draft.playhead) ? draft.playhead : 0;
