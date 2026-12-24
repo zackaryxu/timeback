@@ -20,6 +20,7 @@ const city = byId('city');
 const school = byId('school');
 const trainingContinue = byId('training-continue');
 const trainingFeedback = byId('training-feedback');
+const requiredWatchSeconds = 60;
 const country = byId('country');
 const chapterName = () => 'TimeBack at ' + school.value.trim();
 const email = byId('email');
@@ -109,7 +110,7 @@ function restoreProgress(draft) {
     playedRanges = draft.playedRanges.filter(range => Array.isArray(range) && range.length === 2 &&
       range.every(Number.isFinite) && range[0] >= 0 && range[0] < range[1] && range[1] <= 7200);
     playhead = Number.isFinite(draft.playhead) ? draft.playhead : 0;
-    trainingCompleted = draft.trainingCompleted === true && watchedSeconds() >= 60;
+    trainingCompleted = draft.trainingCompleted === true && watchedSeconds() >= requiredWatchSeconds;
   }
   if (typeof draft.photoData === 'string' && draft.photoData.length <= 700000 && /^\/9j\/[A-Za-z0-9+/]+=*$/.test(draft.photoData)) {
     photoData = draft.photoData;
@@ -189,16 +190,50 @@ function releasePhoto() {
 }
 
 function requireTrainingPlayback(video) {
-  const earlierVisits = playedRanges;
+  const label = byId('training-label') || trainingContinue.firstChild;
+  let lastRemaining;
   // Keep the button focusable so a tap or keyboard attempt can explain the wait.
   trainingContinue.setAttribute('aria-disabled', 'true');
-  trainingFeedback.classList.add('watch-hint');
-  feedback(trainingFeedback, 'Please watch the full video. Continue unlocks after 1 minute.');
+  trainingContinue.classList.add('watch-required');
+
+  function hint(message) {
+    if (lastRemaining && !video.error && trainingFeedback.textContent !== message) {
+      feedback(trainingFeedback, message);
+    }
+  }
+
+  // The button and the gate share one clock. Only announce status changes,
+  // keeping the per-second text outside the live region.
+  function updateCountdown(watched) {
+    const remaining = Math.max(0, Math.ceil(requiredWatchSeconds - watched));
+    if (remaining === lastRemaining) return;
+    const justUnlocked = lastRemaining > 0 && remaining === 0 && steps[currentStep].id === 'training';
+    lastRemaining = remaining;
+    if (remaining) {
+      const time = Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
+      label.textContent = 'Continue in ' + time;
+      trainingContinue.style.setProperty('--watch-progress', watched / requiredWatchSeconds);
+      return;
+    }
+    trainingContinue.removeAttribute('aria-disabled');
+    label.textContent = 'Continue';
+    feedback(trainingFeedback, 'You can continue now.');
+    if (justUnlocked) {
+      journey?.mark('unlock');
+      if (matchMedia('(prefers-reduced-motion: no-preference)').matches) trainingContinue.classList.add('just-unlocked');
+    }
+  }
+
+  updateCountdown(watchedSeconds());
+  hint(playedRanges.length ? 'Resume the video to continue.' : 'Press play to start the countdown.');
+  for (const event of ['animationend', 'animationcancel']) {
+    trainingContinue.addEventListener(event, () => trainingContinue.classList.remove('just-unlocked'));
+  }
 
   function checkPlayback() {
     // Union distinct played ranges across visits, ignoring seeks and repeats.
     const ranges = video.played;
-    const combined = earlierVisits.map(range=>range.slice());
+    const combined = playedRanges.map(range=>range.slice());
     for (let i = 0; i < ranges.length; i++) combined.push([ranges.start(i),ranges.end(i)]);
     playedRanges = [];
     for (const [start,end] of combined.sort((a,b)=>a[0]-b[0])) {
@@ -215,24 +250,36 @@ function requireTrainingPlayback(video) {
         saveProgress();
       }
     }
-    if (watched < 60) return;
-    if (trainingContinue.hasAttribute('aria-disabled') && steps[currentStep].id === 'training') journey?.mark('unlock');
-    trainingContinue.removeAttribute('aria-disabled');
-    trainingFeedback.classList.remove('watch-hint');
-    feedback(trainingFeedback, '');
+    updateCountdown(watched);
   }
 
   video.addEventListener('timeupdate', checkPlayback);
-  video.addEventListener('pause',checkPlayback);
-  video.addEventListener('playing',()=>journey?.mark('play'));
+  video.addEventListener('pause', () => {
+    checkPlayback();
+    hint('Resume the video to continue.');
+  });
+  video.addEventListener('playing', () => {
+    journey?.mark('play');
+    hint('Watch 1 minute to unlock Continue.');
+  });
+  video.addEventListener('waiting', () => hint('Loading video. Countdown paused.'));
+  video.addEventListener('ended', () => {
+    checkPlayback();
+    hint('Watch the parts you skipped to continue.');
+  });
+  // Read any final fraction of playback before classifying an early tap.
+  trainingContinue.form.addEventListener('submit', () => {
+    if (!lastRemaining) return;
+    checkPlayback();
+    if (video.ended) return;
+    hint(video.paused ? 'Press play to resume the countdown.' : 'Keep watching to unlock Continue.');
+  }, true);
   if (playhead > 0) video.addEventListener('loadedmetadata',()=>{
     if (playhead < video.duration) video.currentTime = playhead;
   },{once:true});
-  if (playedRanges.length) checkPlayback();
   video.addEventListener('error', () => {
     journey?.mark('playError');
     if (trainingContinue.hasAttribute('aria-disabled')) {
-      trainingFeedback.classList.remove('watch-hint');
       feedback(trainingFeedback, 'The video couldn’t load. Refresh to try again.');
     }
   }, {once: true});
@@ -260,7 +307,8 @@ function mountTrainingVideo(container, url, captions) {
     container.hidden = true;
     byId('training').querySelector('.training-guide').hidden = false;
   }, {once: true});
-  if (!demo && !test) requireTrainingPlayback(video);
+  // Optional timing preview stays inside the demo's no-signup, no-analytics path.
+  if (!test && (!demo || params.get('watch') === '1')) requireTrainingPlayback(video);
   container.replaceChildren(video);
 }
 
@@ -674,7 +722,6 @@ document.querySelectorAll('form[data-step]').forEach(form => {
     if (form.id === 'training') {
       if (trainingContinue.hasAttribute('aria-disabled')) {
         journey?.mark('early');
-        trainingFeedback.classList.remove('watch-hint');
         return;
       }
       trainingCompleted = true;
