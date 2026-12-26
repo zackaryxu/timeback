@@ -4,10 +4,16 @@
   "role": "Chapter Lead",
   "intro": "Chapter Lead · TimeBack at University of Rochester",
   "bio": "",
-  "links": [],
+  "links": [
+    {
+      "label": "LinkedIn",
+      "url": "https://www.linkedin.com/in/mohamed-omer-381988451?utm_source=share_via&utm_content=profile&utm_medium=member_ios"
+    }
+  ],
   "photo": null,
   "portraitUrl": "https://jointimeback.org/chapter-content/media/ac7052833b71a4804f29ca5605e6a6da.jpg",
   "teamScopes": [
     "chapter"
-  ]
+  ],
+  "updatedAt": "2026-12-26T09:53:22.280Z"
 }
