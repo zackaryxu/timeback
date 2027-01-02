@@ -44,6 +44,8 @@ const reviewedLocations = {
   'timeback-at-epsom-college-malaysia-66c3e6f95784': ['kuala lumpur', 'MY'],
   'timeback-in-frisco-12618ab97039': ['frisco united states', 'US', 'TX'],
   'timeback-in-philadelphia-maryland-70032b7c94c5': ['philadelphia maryland united states', 'US'],
+  'timeback-at-baxter-academy-for-technology-science-d2b19fccad3d': ['lewiston us', 'US', 'ME'],
+  'timeback-at-pennridge-highschool-df8d695ae69f': ['perkasie us', 'US', 'PA'],
 };
 
 function chapterGeography({ id, location }) {
@@ -68,7 +70,6 @@ function chapterGeography({ id, location }) {
 }
 
 const countryLabels = { TR: 'Turkey' };
-const displayedChapterCount = 50;
 const reachBlock = /<div class="network-reach" aria-label="[^"]*">\s*<strong>[^<]*<\/strong>(?:\s*<span>[^<]*<\/span>)*\s*<\/div>/g;
 const escapeHtml = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
@@ -83,6 +84,7 @@ function refreshHomepage(root) {
 
   const countries = new Set();
   const usStates = new Set();
+  let officialChapterCount = 0;
   for (const [id, entry] of Object.entries(manifest.chapters)) {
     if (entry.retired) continue;
     if (!/^[a-z0-9-]+$/.test(id)) throw new Error(`Invalid chapter ID: ${id}`);
@@ -91,14 +93,15 @@ function refreshHomepage(root) {
         typeof chapter.location !== 'string') {
       throw new Error(`Unexpected public chapter record: ${id}`);
     }
-    // Upcoming registrations contribute to geographic reach, as on the current homepage.
+    if (chapter.status !== 'official') continue;
+    officialChapterCount += 1;
     const [country, state] = chapterGeography(chapter);
     if (country) countries.add(country);
     if (state) usStates.add(state);
   }
 
   const reach = countries.size + usStates.size;
-  const headline = `${displayedChapterCount} chapters across ${reach} states and countries`;
+  const headline = `${officialChapterCount} chapters across ${reach} states and countries`;
   const labels = [...countries].filter(code => code !== 'US')
     .map(code => countryLabels[code] || regionNames.of(code));
   if (countries.has('US')) labels.unshift('United States');
